@@ -12,6 +12,10 @@ The stack is FastAPI, SQLModel, PostgreSQL, React and TypeScript.
 Aim for about **one hour**. Submit the best coherent solution you can within that
 time and state how long you actually spent.
 
+When sharing your repository or PR, briefly identify any stated requirement you
+left incomplete or important behavior you did not verify. No separate report is
+needed.
+
 AI coding tools are allowed. You remain responsible for every submitted change.
 
 Prioritize working, understandable code. There is no bonus for extensive
@@ -77,6 +81,9 @@ The AI export must contain the original prompts and responses. A summary,
 retelling, selected excerpts or generated description of the conversation is not
 a replacement for the raw export. Remove secrets if necessary and mark any
 redactions clearly.
+
+Include planning, implementation, and review conversations, including delegated
+agent sessions. If you used no AI tools, say so in your submission.
 
 The code is the primary deliverable. We will review correctness, security,
 maintainability, consistency, migration safety, scope control, and how the AI tool
