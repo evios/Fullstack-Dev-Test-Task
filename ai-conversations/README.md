@@ -1,9 +1,25 @@
 # AI conversations
 
 Raw export of the AI coding conversation used to build this task, as required by
-the assignment. The whole task was done in one conversation
-(session `01QSgEZSnr32CpCqn6n4ewGN`; model started on `claude-opus-4-8` and was
-switched during the session — the changes are visible in the record).
+the assignment.
+
+## AI tool usage and coverage
+
+AI tools were used throughout: the entire task was done with Claude in one
+conversation (session `01QSgEZSnr32CpCqn6n4ewGN`; the model started on
+`claude-opus-4-8` and was switched during the session — the changes are visible
+in the record). That single conversation covers all three phases the assignment
+asks for:
+
+- **Planning** — the requirements were clarified through multiple-choice decision
+  surveys (role representation, manager permissions, 401-vs-403 semantics,
+  admin self-guard, repo layout, Ghost database/host/domain choices).
+- **Implementation** — backend, migration, frontend and the Ghost deploy scripts.
+- **Review** — static checks, build, migration-SQL inspection, and the
+  pre-commit review of what was and wasn't included.
+
+No work was delegated to separate agent/sub-agent sessions, so there are no
+additional transcripts to include.
 
 ## Files
 
@@ -12,8 +28,7 @@ switched during the session — the changes are visible in the record).
   Authoritative raw record: every human prompt and assistant response in order,
   with original timestamps and message UUIDs.
 - `conversation-56a1a8e8-97bc-485b-98b4-74cfec144613.md` — the same content as a
-  readable Markdown transcript. Prompt and response text is verbatim; it is a
-  rendering of the JSON, not a summary.
+  readable Markdown transcript (verbatim text; a rendering of the JSON, not a summary).
 
 ## Redactions
 
