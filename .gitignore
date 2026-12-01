@@ -1,0 +1,12 @@
+.vscode/*
+!.vscode/extensions.json
+node_modules/
+backend/app/frontend/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Local copy of the original template and old packaging artifacts
+full-stack-fastapi-template
+fullstack_dev_test_task.egg-info
