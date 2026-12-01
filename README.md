@@ -1,93 +1,114 @@
-# Ender Turing Full-Stack Developer Test Task
+# Full Stack FastAPI Template
 
-This assignment is for a developer role at Ender Turing.
+## Role-Based Access Control
 
-Add role-aware access control to the existing
-[Full-Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template/tree/master).
+Users have one of three roles, stored in `user.role`:
 
-The stack is FastAPI, SQLModel, PostgreSQL, React and TypeScript.
+| Role | Can do |
+| --- | --- |
+| **Admin** | Manage users and their access (create, edit, change role, deactivate, delete), view metrics, manage all items |
+| **Manager** | View users and metrics; cannot change any user or access |
+| **Member** | View and update their own profile, manage their own items |
 
-## Timebox
+- The role to permission map lives in one place: `ROLE_PERMISSIONS` in `backend/app/models.py`. Routes check permissions with `require_permission(...)` from `backend/app/api/deps.py`.
+- `GET /api/v1/users/me` returns the user's `role` and resolved `permissions`; the frontend uses `permissions` to show menus and to guard `/admin` and `/metrics` on direct navigation.
+- The current user is loaded from the database on every request, so a role change or deactivation applies to existing sessions on their next request. Deactivated or deleted users get `401` and are logged out; a missing permission returns `403` and keeps the session.
+- Admins cannot change their own role, deactivate themselves, or delete themselves, so at least one active admin always remains.
+- Signup and `PATCH /users/me` cannot set a role; new users are Members.
 
-Aim for about **one hour**. Submit the best coherent solution you can within that
-time and state how long you actually spent.
+### Migration
 
-When sharing your repository or PR, briefly identify any stated requirement you
-left incomplete or important behavior you did not verify. No separate report is
-needed.
+`b7c1e4a2d9f3` replaces `is_superuser` with `role` in one transaction: existing superusers become Admins and everyone else becomes a Member, so nobody gains or loses access. Downgrade maps Admins back to superusers and Managers to regular users.
 
-AI coding tools are allowed. You remain responsible for every submitted change.
+### Trying all three roles locally
 
-Prioritize working, understandable code. There is no bonus for extensive
-documentation, diagrams, agent configuration, generated reports or a large number
-of tests.
+Run the app as described in [development.md](./development.md) (`bash scripts/prestart.sh` from `backend` applies the migration). Log in as the first superuser (`FIRST_SUPERUSER` in `.env`), which is an Admin, open **Admin**, and use **Add User** to create a Manager and a Member. Log in as each to compare the menus, the **Metrics** page, and direct navigation to `/admin` and `/metrics`.
 
-## Product requirements
+Setup and test commands are unchanged (`uv run bash scripts/tests-start.sh` from `backend`).
 
-Introduce three access levels:
+[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
+[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
 
-- **Admin** can manage users and their access.
-- **Manager** can view users and metrics, but cannot change user access.
-- **Member** can access and update their own profile.
+## Technology Stack and Features
 
-The metrics page may be a simple stub. Existing application features should keep
-working unless a change is necessary for the new access model.
+- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
+  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
+  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
+  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
+- 🚀 [React](https://react.dev) for the frontend.
+  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
+  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
+  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
+  - 🤖 An automatically generated frontend client.
+  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
+  - 🦇 Dark mode support.
+- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
+- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
+  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
+- 🔒 Secure password hashing by default.
+- 🔑 JWT (JSON Web Token) authentication.
+- 📫 Email-based password recovery.
+- ✉️ [React Email](https://react.email) for email templates.
+- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
+- ✅ Tests with [Pytest](https://pytest.org).
+- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
 
-Authorization must be enforced by the backend. The frontend should reflect the
-same access rules and handle direct navigation to unauthorized pages sensibly.
+### Dashboard Login
 
-For behavior that is not specified, make reasonable assumptions and implement
-them consistently.
+![Dashboard login screenshot](img/login.png)
 
-## Existing production context
+### Dashboard - Admin
 
-Treat the template as an already deployed application, not a new project:
+![Admin dashboard screenshot](img/dashboard.png)
 
-- The database contains existing users created with the current `is_superuser`
-  model.
-- Existing data must survive the migration without unintended privilege changes.
-- Access or active-status changes must affect users who already have a session.
-- Assume migrations run against a populated database.
+### Dashboard - Items
 
-You decide how roles or permissions are represented, how compatibility is handled,
-where authorization checks live, and how the backend and frontend communicate
-access information.
+![Items dashboard screenshot](img/dashboard-items.png)
 
-## Expected implementation
+### Dashboard - Dark Mode
 
-- A database migration for any schema changes.
-- Backend and frontend behavior for all three access levels.
-- Focused automated tests for the security-critical behavior you consider most
-  important.
-- A minimal way for the reviewer to exercise all three access levels locally.
-- Existing project setup and test commands should continue to work. If your changes
-  require different commands, update the relevant instructions.
+![Dark mode dashboard screenshot](img/dashboard-dark.png)
 
-Keep the change focused. Unrelated refactoring, infrastructure work and visual
-polish are outside the task.
+### React Email Templates
 
-## Submission
+![Email templates screenshot](img/react-email.png)
 
-Provide only:
+### Mailpit - Local Email Testing
 
-1. A GitHub repository or pull request containing the working implementation and
-   its commit history.
-2. The commands needed to run the solution and its tests, if they differ from the
-   original template.
-3. The **complete raw export** of every AI coding conversation used for the task,
-   committed under `ai-conversations/`.
+![Mailpit screenshot](img/mailpit.png)
 
-The AI export must contain the original prompts and responses. A summary,
-retelling, selected excerpts or generated description of the conversation is not
-a replacement for the raw export. Remove secrets if necessary and mark any
-redactions clearly.
+### Interactive API Documentation
 
-Include planning, implementation, and review conversations, including delegated
-agent sessions. If you used no AI tools, say so in your submission.
+![API docs](img/docs.png)
 
-The code is the primary deliverable. We will review correctness, security,
-maintainability, consistency, migration safety, scope control, and how the AI tool
-was directed and validated.
+## How to Use It
 
-Be prepared to explain the implementation and make a small change to an access
-rule during a follow-up conversation.
+Click the **Use this template** button at the top of this page to create a new repository.
+
+## Backend Development
+
+Backend docs: [backend/README.md](./backend/README.md).
+
+## Frontend Development
+
+Frontend docs: [frontend/README.md](./frontend/README.md).
+
+## Deployment
+
+FastAPI Cloud deployment: [deployment.md](./deployment.md).
+
+Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
+
+## Development
+
+General development docs: [development.md](./development.md).
+
+This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
+
+## Release Notes
+
+Check the file [release-notes.md](./release-notes.md).
+
+## License
+
+The Full Stack FastAPI Template is licensed under the terms of the MIT license.
