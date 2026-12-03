@@ -1,93 +1,132 @@
-# Ender Turing Full-Stack Developer Test Task
+# Full Stack FastAPI Template
 
-This assignment is for a developer role at Ender Turing.
+[![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
+[![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
 
-Add role-aware access control to the existing
-[Full-Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template/tree/master).
+## Submission Map — Where Everything Lives
 
-The stack is FastAPI, SQLModel, PostgreSQL, React and TypeScript.
+This fork bundles two separate Ender Turing assignment tasks on top of the
+template, plus the AI conversation records the assignment requires. Start
+here if you're reviewing the submission.
 
-## Timebox
+### Task 1 — Role-Based Access Control
 
-Aim for about **one hour**. Submit the best coherent solution you can within that
-time and state how long you actually spent.
+Original assignment: <https://github.com/evios/Fullstack-Dev-Test-Task>.
+Adds a three-tier role model (**Admin** / **Manager** / **Member**),
+replacing the boolean `is_superuser` flag, enforced in the backend and
+reflected in the frontend.
 
-When sharing your repository or PR, briefly identify any stated requirement you
-left incomplete or important behavior you did not verify. No separate report is
-needed.
+| Area | Where |
+|---|---|
+| Role model, migrations | `backend/app/models.py` (`UserRole`), `backend/app/alembic/versions/b1ad062423d5_add_user_role.py`, `8465fca293d2_drop_user_is_superuser.py` |
+| Access-control dependencies, write-skew guard | `backend/app/api/deps.py` |
+| Role-aware routes | `backend/app/api/routes/{users,items,metrics}.py` |
+| Backend tests | `backend/tests/api/routes/{test_users,test_items,test_metrics,test_user_access_concurrency}.py` |
+| Shared frontend role checks | `frontend/src/lib/access.ts` |
+| Users / Metrics / Dashboard pages | `frontend/src/routes/_layout/{admin,metrics,index}.tsx` |
+| Admin UI components, sidebar, global 401/403 handling | `frontend/src/components/Admin/*`, `frontend/src/components/Sidebar/AppSidebar.tsx`, `frontend/src/main.tsx` |
+| Frontend e2e tests | `frontend/tests/{admin,metrics,login,user-settings}.spec.ts` |
+| Manual review script (all 3 roles, from a fresh clone) | [development.md § Review Role-Based Access Locally](./development.md#review-role-based-access-locally) |
 
-AI coding tools are allowed. You remain responsible for every submitted change.
+### Task 2 — Ghost Blog Deploy (Infrastructure Task)
 
-Prioritize working, understandable code. There is no bonus for extensive
-documentation, diagrams, agent configuration, generated reports or a large number
-of tests.
+A one-click script deploying [Ghost](https://ghost.org) to Hetzner Cloud
+with **no public SSH access at all** (Tailscale SSH/Funnel tunnels only).
 
-## Product requirements
+| Area | Where |
+|---|---|
+| Everything — scripts, cloud-init, env template, architecture notes | [infrastructure/ghost-deploy/](./infrastructure/ghost-deploy) (see that folder's own `README.md`) |
 
-Introduce three access levels:
+### AI Conversation Records
 
-- **Admin** can manage users and their access.
-- **Manager** can view users and metrics, but cannot change user access.
-- **Member** can access and update their own profile.
+| What | Where |
+|---|---|
+| Complete raw transcript for Task 1 (required by the assignment) | [ai-conversations/claude-code-session-eb3e55cc.jsonl](./ai-conversations/claude-code-session-eb3e55cc.jsonl) |
+| Human-readable companion rendering of the same session (non-authoritative) | [ai-conversations/conversation-readable.md](./ai-conversations/conversation-readable.md) |
+| Notes on the one redaction applied | [ai-conversations/README.md](./ai-conversations/README.md) |
 
-The metrics page may be a simple stub. Existing application features should keep
-working unless a change is necessary for the new access model.
+No separate AI-conversation record was produced for Task 2 in this repository.
 
-Authorization must be enforced by the backend. The frontend should reflect the
-same access rules and handle direct navigation to unauthorized pages sensibly.
+## Technology Stack and Features
 
-For behavior that is not specified, make reasonable assumptions and implement
-them consistently.
+- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
+  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
+  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
+  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
+- 🚀 [React](https://react.dev) for the frontend.
+  - 🧩 Built into the backend application and served by FastAPI on the same domain as the API.
+  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
+  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
+  - 🤖 An automatically generated frontend client.
+  - 🧪 [Playwright](https://playwright.dev) for end-to-end testing.
+  - 🦇 Dark mode support.
+- ☁️ [FastAPI Cloud](https://fastapicloud.com) for deployment.
+- 🐋 [Docker Compose](https://www.docker.com) for local services and self-hosted deployment.
+  - 📞 [Traefik](https://traefik.io) as a reverse proxy with automatic HTTPS.
+- 🔒 Secure password hashing by default.
+- 🔑 JWT (JSON Web Token) authentication.
+- 📫 Email-based password recovery.
+- ✉️ [React Email](https://react.email) for email templates.
+- 📬 [Mailpit](https://mailpit.axllent.org) for local email testing during development.
+- ✅ Tests with [Pytest](https://pytest.org).
+- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
 
-## Existing production context
+### Dashboard Login
 
-Treat the template as an already deployed application, not a new project:
+![Dashboard login screenshot](img/login.png)
 
-- The database contains existing users created with the current `is_superuser`
-  model.
-- Existing data must survive the migration without unintended privilege changes.
-- Access or active-status changes must affect users who already have a session.
-- Assume migrations run against a populated database.
+### Dashboard - Admin
 
-You decide how roles or permissions are represented, how compatibility is handled,
-where authorization checks live, and how the backend and frontend communicate
-access information.
+![Admin dashboard screenshot](img/dashboard.png)
 
-## Expected implementation
+### Dashboard - Items
 
-- A database migration for any schema changes.
-- Backend and frontend behavior for all three access levels.
-- Focused automated tests for the security-critical behavior you consider most
-  important.
-- A minimal way for the reviewer to exercise all three access levels locally.
-- Existing project setup and test commands should continue to work. If your changes
-  require different commands, update the relevant instructions.
+![Items dashboard screenshot](img/dashboard-items.png)
 
-Keep the change focused. Unrelated refactoring, infrastructure work and visual
-polish are outside the task.
+### Dashboard - Dark Mode
 
-## Submission
+![Dark mode dashboard screenshot](img/dashboard-dark.png)
 
-Provide only:
+### React Email Templates
 
-1. A GitHub repository or pull request containing the working implementation and
-   its commit history.
-2. The commands needed to run the solution and its tests, if they differ from the
-   original template.
-3. The **complete raw export** of every AI coding conversation used for the task,
-   committed under `ai-conversations/`.
+![Email templates screenshot](img/react-email.png)
 
-The AI export must contain the original prompts and responses. A summary,
-retelling, selected excerpts or generated description of the conversation is not
-a replacement for the raw export. Remove secrets if necessary and mark any
-redactions clearly.
+### Mailpit - Local Email Testing
 
-Include planning, implementation, and review conversations, including delegated
-agent sessions. If you used no AI tools, say so in your submission.
+![Mailpit screenshot](img/mailpit.png)
 
-The code is the primary deliverable. We will review correctness, security,
-maintainability, consistency, migration safety, scope control, and how the AI tool
-was directed and validated.
+### Interactive API Documentation
 
-Be prepared to explain the implementation and make a small change to an access
-rule during a follow-up conversation.
+![API docs](img/docs.png)
+
+## How to Use It
+
+Click the **Use this template** button at the top of this page to create a new repository.
+
+## Backend Development
+
+Backend docs: [backend/README.md](./backend/README.md).
+
+## Frontend Development
+
+Frontend docs: [frontend/README.md](./frontend/README.md).
+
+## Deployment
+
+FastAPI Cloud deployment: [deployment.md](./deployment.md).
+
+Self-hosted deployment with Docker Compose: [deployment-docker-compose.md](./deployment-docker-compose.md).
+
+## Development
+
+General development docs: [development.md](./development.md).
+
+This includes the local FastAPI and Vite workflow, Docker Compose services, `.env` configuration, and more.
+
+## Release Notes
+
+Check the file [release-notes.md](./release-notes.md).
+
+## License
+
+The Full Stack FastAPI Template is licensed under the terms of the MIT license.

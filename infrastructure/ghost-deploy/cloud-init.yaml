@@ -1,0 +1,144 @@
+#cloud-config
+#
+# First-boot provisioning for the Ghost host. deploy.sh fills in the two
+# double-underscore placeholders and passes the result as user data.
+# Nothing here is Hetzner-specific: any provider that accepts cloud-init works.
+
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - jq
+  - ufw
+
+ssh_pwauth: false
+
+write_files:
+  # Make every apt call wait for the lock instead of failing when
+  # unattended-upgrades happens to run during first boot.
+  - path: /etc/apt/apt.conf.d/99-lock-timeout
+    permissions: "0644"
+    content: |
+      DPkg::Lock::Timeout "300";
+
+  # Single-use key, deleted by bootstrap.sh right after the node has joined.
+  - path: /opt/ghost/ts-authkey
+    permissions: "0600"
+    content: "__TS_AUTHKEY__"
+
+  - path: /opt/ghost/compose.yaml
+    permissions: "0644"
+    content: |
+      services:
+        ghost:
+          image: ghost:6-alpine
+          restart: unless-stopped
+          depends_on:
+            db:
+              condition: service_healthy
+          ports:
+            # Loopback only. The outside world reaches Ghost through the tunnel.
+            - "127.0.0.1:2368:2368"
+          environment:
+            url: ${GHOST_URL}
+            database__client: mysql
+            database__connection__host: db
+            database__connection__user: ghost
+            database__connection__password: ${MYSQL_PASSWORD}
+            database__connection__database: ghost
+            # No SMTP in this setup, so the e-mailed sign-in code could never
+            # arrive. Configure mail__* and remove this line for real use.
+            security__staffDeviceVerification: "false"
+          volumes:
+            - ghost_content:/var/lib/ghost/content
+
+        db:
+          image: mysql:8.0
+          restart: unless-stopped
+          environment:
+            MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+            MYSQL_DATABASE: ghost
+            MYSQL_USER: ghost
+            MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+          volumes:
+            - db_data:/var/lib/mysql
+          healthcheck:
+            # TCP on purpose: it only answers once initialisation has finished.
+            test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+            interval: 5s
+            timeout: 5s
+            retries: 30
+            start_period: 30s
+
+      volumes:
+        ghost_content:
+        db_data:
+
+  - path: /opt/ghost/bootstrap.sh
+    permissions: "0700"
+    content: |
+      #!/usr/bin/env bash
+      # Log: /var/log/ghost-bootstrap.log
+      set -Eeuo pipefail
+      exec > >(tee -a /var/log/ghost-bootstrap.log) 2>&1
+      export DEBIAN_FRONTEND=noninteractive
+
+      log() { echo "[bootstrap $(date -u +%H:%M:%S)] $*"; }
+      trap 'log "FAILED at line $LINENO"' ERR
+
+      log "1/5 Locking the host down: no sshd, deny all inbound"
+      systemctl disable --now ssh.socket ssh.service 2>/dev/null || true
+      systemctl mask ssh.socket ssh.service 2>/dev/null || true
+      ufw default deny incoming
+      ufw default allow outgoing
+      ufw allow in on tailscale0
+      ufw --force enable
+
+      # Tailscale goes first so there is a way in even if a later step fails.
+      log "2/5 Joining the tailnet (outbound only) with Tailscale SSH"
+      curl -fsSL https://tailscale.com/install.sh | sh
+      tailscale up --auth-key=file:/opt/ghost/ts-authkey --ssh --hostname="__SERVER_NAME__"
+      rm -f /opt/ghost/ts-authkey
+
+      DNS_NAME=""
+      for _ in $(seq 1 30); do
+        DNS_NAME="$(tailscale status --json | jq -r '.Self.DNSName // empty' | sed 's/\.$//' || true)"
+        [ -n "$DNS_NAME" ] && break
+        sleep 2
+      done
+      if [ -z "$DNS_NAME" ]; then
+        log "This node has no MagicDNS name. Enable MagicDNS for the tailnet."
+        exit 1
+      fi
+
+      log "3/5 Installing Docker"
+      curl -fsSL https://get.docker.com | sh
+
+      log "4/5 Starting Ghost for https://${DNS_NAME}"
+      cd /opt/ghost
+      if [ ! -f .env ]; then
+        umask 077
+        {
+          echo "GHOST_URL=https://${DNS_NAME}"
+          echo "MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)"
+          echo "MYSQL_PASSWORD=$(openssl rand -hex 24)"
+        } > .env
+      fi
+      docker compose up -d
+
+      for _ in $(seq 1 60); do
+        curl -s -o /dev/null http://127.0.0.1:2368/ && break
+        sleep 5
+      done
+
+      log "5/5 Publishing through Tailscale Funnel"
+      if timeout 120 tailscale funnel --bg 2368; then
+        log "Done: https://${DNS_NAME}"
+      else
+        log "Funnel is not enabled for this tailnet (HTTPS certificates + funnel node attribute)."
+        log "Enable it in the admin console, then run: tailscale funnel --bg 2368"
+        exit 1
+      fi
+
+runcmd:
+  - [bash, /opt/ghost/bootstrap.sh]
