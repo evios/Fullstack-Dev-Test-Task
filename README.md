@@ -2,8 +2,10 @@
 
 This assignment is for a developer role at Ender Turing.
 
-Add role-aware access control to the existing
-[Full-Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template/tree/master).
+Add role-aware access control to the
+[Ender Turing starter](https://github.com/evios/ender-turing-rbac-starter/tree/rbac-starter-v1)
+at commit `14d931cf49ced0046e1bae4436bf290a3762c01d`. The starter is based on the
+[Full-Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template/tree/a79cf1c).
 
 The stack is FastAPI, SQLModel, PostgreSQL, React and TypeScript.
 
